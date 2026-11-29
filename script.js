@@ -54,10 +54,16 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") setMenu(fa
 /* ===== Catalogue ===== */
 const catalogue = document.getElementById("catalogue");
 
-function renderCatalogue(filter = "all") {
-  const items = LISTINGS.filter((l) => filter === "all" || l.type === filter);
+const zoneOf = (l) => /^riviera/i.test(l.area || "") ? "Riviera" : /^angr/i.test(l.area || "") ? "Angré" : "Autres quartiers";
+const fState = { type: "all", zone: "all", budget: "all" };
+function renderCatalogue() {
+  const [bmin, bmax] = fState.budget === "all" ? [0, Infinity] : fState.budget.split("-").map(Number);
+  const items = LISTINGS.filter((l) =>
+    (fState.type === "all" || l.type === fState.type) &&
+    (fState.zone === "all" || zoneOf(l) === fState.zone) &&
+    l.price >= bmin && l.price < bmax);
   if (!items.length) {
-    catalogue.innerHTML = `<p class="center small" style="grid-column:1/-1">Les logements de cette catégorie arrivent bientôt. Écrivez-nous sur WhatsApp pour connaître les disponibilités.</p>`;
+    catalogue.innerHTML = `<p class="center small" style="grid-column:1/-1">Aucun logement ne correspond à ces filtres pour le moment. Changez de filtre ou écrivez-nous sur WhatsApp : nous cherchons pour vous.</p>`;
     return;
   }
   catalogue.innerHTML = items.map((l) => {
@@ -182,9 +188,14 @@ document.querySelectorAll(".filter").forEach((btn) => {
     });
     btn.classList.add("is-active");
     btn.setAttribute("aria-pressed", "true");
-    renderCatalogue(btn.dataset.filter);
+    fState.type = btn.dataset.filter;
+    renderCatalogue();
   });
 });
+const zoneSel = document.getElementById("filterZone"), budgetSel = document.getElementById("filterBudget");
+[...new Set(LISTINGS.map(zoneOf))].forEach((z) => zoneSel.insertAdjacentHTML("beforeend", `<option value="${escapeHTML(z)}">${escapeHTML(z)}</option>`));
+zoneSel.addEventListener("change", () => { fState.zone = zoneSel.value; renderCatalogue(); });
+budgetSel.addEventListener("change", () => { fState.budget = budgetSel.value; renderCatalogue(); });
 renderCatalogue();
 
 /* ===== Fenêtre de réservation : questions avant WhatsApp ===== */

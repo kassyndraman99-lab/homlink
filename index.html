@@ -16,7 +16,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Creepster&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -38,8 +37,8 @@
       <nav id="mainNav" class="main-nav" aria-label="Navigation principale">
         <ul>
           <li><a href="#accueil">Accueil</a></li>
-          <li><a href="#concept">Concept</a></li>
           <li><a href="#logements">Logements</a></li>
+          <li><a href="#concept">Concept</a></li>
           <li><a href="#fonctionnement">Comment ça marche</a></li>
           <li><a href="#partenaires">Propriétaires</a></li>
           <li><a href="#contact" class="nav-cta">Contact</a></li>
@@ -50,14 +49,44 @@
 
   <main id="contenu">
     <!-- 1. ACCUEIL -->
-    <section id="accueil" class="hero">
+    <section id="accueil" class="hero hero-compact">
       <div class="container hero-inner">
-        <p class="eyebrow reveal">Logements meublés à Abidjan</p>
-        <h1 class="reveal">Trouvez. Contactez. Profitez.</h1>
-        <p class="hero-sub reveal">HOMLINK vous propose des studios, appartements et villas meublés à Abidjan, et s'occupe de votre réservation du début à la fin.</p>
-        <div class="hero-actions reveal">
-          <a href="#logements" class="btn btn-gold">Voir les logements</a>
+        <h1>Trouvez. Contactez. Profitez.</h1>
+        <p class="hero-sub">Studios, appartements et villas meublés à Abidjan.</p>
+        <div class="hero-actions">
+          <a href="https://wa.me/2250705352793" class="btn btn-gold" target="_blank" rel="noopener">Écrire sur WhatsApp</a>
           <a href="#partenaires" class="btn btn-outline">Devenir partenaire</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. CATALOGUE -->
+    <section id="logements" class="section section-alt">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="eyebrow dark">Catalogue</p>
+          <h2>Nos logements</h2>
+          <p class="demo-note">Disponibilités et tarifs confirmés par HOMLINK avant toute réservation.</p>
+        </header>
+
+        <div class="filters reveal" role="group" aria-label="Filtrer par type de logement">
+          <button class="filter is-active" data-filter="all" aria-pressed="true">Tous</button>
+          <button class="filter" data-filter="Studio" aria-pressed="false">Studios</button>
+          <button class="filter" data-filter="Appartement" aria-pressed="false">Appartements</button>
+          <button class="filter" data-filter="Villa" aria-pressed="false">Villas</button>
+        </div>
+        <div class="filters filters-select reveal">
+          <label class="sel"><span>Quartier</span><select id="filterZone" aria-label="Filtrer par quartier"><option value="all">Tous les quartiers</option></select></label>
+          <label class="sel"><span>Budget par nuit</span><select id="filterBudget" aria-label="Filtrer par budget">
+            <option value="all">Tous les budgets</option>
+            <option value="0-30000">Moins de 30 000 FCFA</option>
+            <option value="30000-50000">30 000 à 50 000 FCFA</option>
+            <option value="50000-9999999">Plus de 50 000 FCFA</option>
+          </select></label>
+        </div>
+
+        <div id="catalogue" class="grid grid-3" aria-live="polite">
+          <noscript><p class="center">Activez JavaScript dans votre navigateur pour afficher le catalogue.</p></noscript>
         </div>
       </div>
     </section>
@@ -83,28 +112,6 @@
             <h3>Profitez</h3>
             <p>Séjournez dans un logement équipé, pour quelques nuits ou plusieurs semaines.</p>
           </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. CATALOGUE -->
-    <section id="logements" class="section section-alt">
-      <div class="container">
-        <header class="section-head reveal">
-          <p class="eyebrow dark">Catalogue</p>
-          <h2>Nos logements</h2>
-          <p class="demo-note">Disponibilités et tarifs confirmés par HOMLINK avant toute réservation.</p>
-        </header>
-
-        <div class="filters reveal" role="group" aria-label="Filtrer par type de logement">
-          <button class="filter is-active" data-filter="all" aria-pressed="true">Tous</button>
-          <button class="filter" data-filter="Studio" aria-pressed="false">Studios</button>
-          <button class="filter" data-filter="Appartement" aria-pressed="false">Appartements</button>
-          <button class="filter" data-filter="Villa" aria-pressed="false">Villas</button>
-        </div>
-
-        <div id="catalogue" class="grid grid-3" aria-live="polite">
-          <noscript><p class="center">Activez JavaScript dans votre navigateur pour afficher le catalogue.</p></noscript>
         </div>
       </div>
     </section>

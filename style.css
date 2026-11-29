@@ -265,3 +265,36 @@ h1, h2, h3 { font-family: "Playfair Display", Georgia, serif; line-height: 1.2; 
 .resa-summary { background: var(--bg); color: var(--blue); font-size: 0.9rem; font-weight: 500; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; }
 body.modal-open { overflow: hidden; }
 @media (max-width: 420px) { .field-row { grid-template-columns: 1fr; gap: 0; } }
+
+
+/* ===== Accueil compact + filtres (29/11) ===== */
+.hero.hero-compact { padding: clamp(22px, 4vw, 44px) 0; }
+.hero-compact h1 { font-size: clamp(1.6rem, 5vw, 2.6rem); margin-bottom: 8px; }
+.hero-compact .hero-sub { font-size: 1rem; margin-bottom: 18px; }
+.hero-compact .btn { padding: 11px 20px; }
+#logements.section { padding-top: clamp(28px, 5vw, 56px); }
+.filters-select { margin-top: -14px; }
+.filters-select .sel { display: flex; flex-direction: column; gap: 4px; font-size: .78rem; font-weight: 600; color: var(--blue); text-align: left; }
+.filters-select select { font: inherit; font-weight: 500; font-size: .95rem; padding: 10px 14px; border: 1px solid #cfd6e6; border-radius: 12px; background: #fff; color: var(--blue); min-width: 170px; }
+.filters-select select:focus { outline: 2px solid var(--gold); }
+
+/* ===== Compact mobile : logements visibles dès l'ouverture ===== */
+.notice { font-size: 0.72rem; padding: 5px 12px; line-height: 1.3; }
+.hero-compact .hero-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.hero-compact h1 { flex: 1 1 100%; margin-bottom: 0; }
+.hero-compact .hero-sub { flex: 1 1 100%; margin: 0 0 6px; font-size: .92rem; }
+.hero-compact .hero-actions { flex-wrap: nowrap; gap: 10px; }
+.hero-compact .btn { padding: 9px 16px; font-size: .88rem; white-space: nowrap; }
+#logements .section-head { margin-bottom: 12px; }
+#logements .section-head .eyebrow { display: none; }
+#logements .section-head h2 { font-size: 1.35rem; margin-bottom: 4px; }
+#logements .demo-note { font-size: .78rem; padding: 6px 10px; margin-top: 6px; }
+#logements .filters { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; gap: 8px; margin-bottom: 12px; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+#logements .filter { white-space: nowrap; padding: 8px 14px; font-size: .85rem; }
+#logements .filters-select { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 0; margin-bottom: 18px; overflow: visible; }
+#logements .filters-select select { min-width: 0; width: 100%; font-size: .85rem; padding: 9px 10px; }
+@media (min-width: 700px) {
+  #logements .filters { justify-content: center; flex-wrap: wrap; }
+  #logements .filters-select { display: flex; justify-content: center; }
+  #logements .filters-select select { min-width: 200px; }
+}
