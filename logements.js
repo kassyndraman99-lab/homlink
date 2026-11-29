@@ -15,6 +15,10 @@ var LOGEMENTS = [
     amenities: ["Piscine", "Wi-Fi", "Climatisation", "TV", "Cuisine équipée", "Chauffe-eau"],
     photos: ["villa7-1.jpg", "villa7-2.jpg", "villa7-3.jpg", "villa7-4.jpg", "villa7-5.jpg", "villa7-6.jpg", "villa7-7.jpg", "villa7-8.jpg"] },
 
+  { name: "Appartement 4 pièces avec piscine", type: "Appartement", area: "Angré 9e tranche", price: 150000,
+    amenities: ["Piscine", "Wi-Fi", "Netflix et Canal+", "Salon climatisé", "Chambres climatisées avec TV", "Cuisine équipée", "Café offert", "Parking fermé", "Sécurité"],
+    photos: [] },
+
   { name: "Très grand studio haut standing", type: "Studio", area: "Angré 8e tranche", price: 35000,
     amenities: ["Moderne", "Wi-Fi", "Climatisation", "Parking", "Sécurité"],
     photos: [
