@@ -70,7 +70,8 @@ async function compress(file) {
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Photo illisible"))), "image/jpeg", JPG_Q));
 }
 function usedNames() { const s = new Set(); data.items.forEach((it) => (it.photos || []).forEach((p) => s.add(p.toLowerCase()))); return s; }
-function oldSrc(name) { return "../" + name; }
+const BASE = location.origin + location.pathname.replace(/\/admin(\/(index\.html)?)?$/, "/");
+function oldSrc(name) { return BASE + name; }
 
 /* ---------- écrans ---------- */
 function setWho() { $("#who").textContent = cfg ? cfg.repo.split("/")[0] : ""; }
@@ -116,7 +117,7 @@ function viewList(flash) {
   ${flash ? `<div class="ok-box">${esc(flash)}</div>` : ""}
   <div class="row"><h1 class="grow">Résidences (${items.length})</h1></div>
   <div class="row" style="margin-bottom:12px">
-    <a class="btn line sm" href="../" target="_blank" rel="noopener">Voir le site</a>
+    <a class="btn line sm" href="${BASE}" target="_blank" rel="noopener">Voir le site</a>
     <button class="btn line sm" id="reload">Actualiser</button>
     <button class="btn line sm" id="logout">Se déconnecter</button>
   </div>
@@ -135,7 +136,7 @@ function viewList(flash) {
     </div>
   </div>`).join("") : `<div class="empty">Aucune résidence pour le moment.</div>`}
   <div class="sticky"><button class="btn gold" id="add">Ajouter une résidence</button></div>`;
-  document.querySelectorAll(".thumb").forEach((im) => { im.onerror = () => { const s = im.getAttribute("src"); if (!im.dataset.t) { im.dataset.t = 1; im.src = s.replace("../", "../Images/"); } }; });
+  document.querySelectorAll(".thumb").forEach((im) => { im.onerror = () => { const s = im.getAttribute("src"); if (!im.dataset.t) { im.dataset.t = 1; im.src = s.replace(BASE, BASE + "Images/"); } }; });
   $("#add").onclick = () => startEdit(null);
   $("#reload").onclick = async () => { try { await loadData(); viewList("Liste actualisée."); } catch (e) { toast(explain(e), "err"); } };
   $("#logout").onclick = () => { if (confirm("Se déconnecter de cet appareil ?")) { localStorage.removeItem(LS); cfg = null; viewLogin(); } };
@@ -200,7 +201,7 @@ function drawPhotos() {
   <div class="ph"><img src="${esc(p.url)}" alt="" data-i="${i}">${i === 0 ? `<span class="tag">Principale</span>` : ""}
     <div class="bar"><button type="button" data-l="${i}" aria-label="Déplacer à gauche">&larr;</button><button type="button" data-x="${i}" aria-label="Retirer">&times;</button><button type="button" data-r="${i}" aria-label="Déplacer à droite">&rarr;</button></div>
   </div>`).join("") + `<div class="add-ph" id="pick">+ Ajouter des photos</div>`;
-  box.querySelectorAll("img").forEach((im) => { im.onerror = () => { if (!im.dataset.t && edit.photos[+im.dataset.i].kind === "old") { im.dataset.t = 1; im.src = "../Images/" + edit.photos[+im.dataset.i].name; } }; });
+  box.querySelectorAll("img").forEach((im) => { im.onerror = () => { if (!im.dataset.t && edit.photos[+im.dataset.i].kind === "old") { im.dataset.t = 1; im.src = BASE + "Images/" + edit.photos[+im.dataset.i].name; } }; });
   $("#pick").onclick = () => $("#f-files").click();
   box.onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return;
