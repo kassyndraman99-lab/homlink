@@ -88,12 +88,12 @@ function slugsOf(items) {
 function escAttr(s) { return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
 function priceFr(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
 /* paths : ensemble des fichiers du dépôt (facultatif) pour retrouver une photo à la racine ou dans Images/ */
-function sharePageHtml(it, slug, cat, paths) {
+function sharePageHtml(it, slug, cat, paths, cover) {
   var title = it.name + (it.area ? " - " + it.area : "") + " | " + priceFr(it.price) + " FCFA par nuit";
   var desc = (cat ? "Catégorie " + cat + ". " : "") + "Logement meublé à Abidjan. Écrivez-nous sur WhatsApp pour confirmer la disponibilité et le tarif.";
   var photo = (it.photos && it.photos[0]) || "";
   if (photo && paths && !paths.has(photo) && paths.has("Images/" + photo)) photo = "Images/" + photo;
-  var img = photo ? SITE_URL + encodeURI(photo) : SITE_URL + "apple-touch-icon.png";
+  var img = cover ? SITE_URL + "partage/" + slug + ".jpg" : photo ? SITE_URL + encodeURI(photo) : SITE_URL + "apple-touch-icon.png";
   var url = SITE_URL + "partage/" + slug + ".html", target = "../?r=" + slug;
   return '<!doctype html>\n<html lang="fr"><head><meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n' +
     "<title>" + escAttr(title) + "</title>\n" +
@@ -111,6 +111,68 @@ function sharePageHtml(it, slug, cat, paths) {
     '</head><body><p>HOMLINK<br>Ouverture de la résidence...<br><a href="' + target + '">Cliquez ici si rien ne se passe</a></p></body></html>\n';
 }
 
+/* ===== Marque HOMLINK incrustée dans les images partagées (logo, fiche, lien : dans les pixels, impossibles à retirer) ===== */
+var BRAND_PHONE = "+225 07 05 35 27 93", BRAND_URL = "kassyndraman99-lab.github.io/homlink";
+function loadImage(src) { return new Promise(function (res, rej) { var i = new Image(); i.crossOrigin = "anonymous"; i.onload = function () { res(i); }; i.onerror = function () { rej(new Error("image")); }; i.src = src; }); }
+function brandFit(x, text, weight, size, maxW) {
+  var s = size; x.font = weight + " " + s + 'px Poppins, "Segoe UI", Arial, sans-serif';
+  while (x.measureText(text).width > maxW && s > 10) { s -= 1; x.font = weight + " " + s + 'px Poppins, "Segoe UI", Arial, sans-serif'; }
+}
+function brandCanvas(photo, info, logo) {
+  var pw = photo.naturalWidth || photo.width, ph = photo.naturalHeight || photo.height;
+  var k = Math.min(1, 1400 / Math.max(pw, ph)), W = Math.round(pw * k), H = Math.round(ph * k);
+  var c = document.createElement("canvas"); c.width = W; c.height = H;
+  var x = c.getContext("2d"), u = W / 1000;
+  x.drawImage(photo, 0, 0, W, H);
+  /* filigrane diagonal discret sur toute la photo */
+  x.save(); x.translate(W / 2, H / 2); x.rotate(-Math.PI / 6);
+  x.fillStyle = "rgba(255,255,255,0.12)"; x.font = "700 " + 64 * u + 'px Poppins, "Segoe UI", Arial, sans-serif'; x.textAlign = "center"; x.textBaseline = "middle";
+  var step = 180 * u, n = Math.ceil(Math.hypot(W, H) / step) + 1;
+  for (var r = -n; r <= n; r++) for (var q = -4; q <= 4; q++) x.fillText("HOMLINK", q * 440 * u + (Math.abs(r) % 2 ? 220 * u : 0), r * step);
+  x.restore();
+  /* bandeau du bas : fiche + contact */
+  var bh = Math.max(240 * u, Math.min(H * 0.34, 285 * u));
+  var g = x.createLinearGradient(0, H - bh - 80 * u, 0, H - bh + 30 * u);
+  g.addColorStop(0, "rgba(8,22,50,0)"); g.addColorStop(1, "rgba(8,22,50,0.94)");
+  x.fillStyle = g; x.fillRect(0, H - bh - 80 * u, W, 110 * u);
+  x.fillStyle = "rgba(8,22,50,0.94)"; x.fillRect(0, H - bh + 30 * u, W, bh - 30 * u);
+  x.fillStyle = "#C9A24B"; x.fillRect(0, H - bh + 30 * u, W, 4 * u);
+  var L = 128 * u, lx = 36 * u, ly = H - bh + 56 * u;
+  if (logo) x.drawImage(logo, lx, ly, L, L);
+  var tx = lx + L + 26 * u, mw = W - tx - 36 * u;
+  x.textAlign = "left"; x.textBaseline = "alphabetic";
+  x.fillStyle = "#FFFFFF"; brandFit(x, info.name, "700", 44 * u, mw); x.fillText(info.name, tx, ly + 38 * u);
+  var sub = (info.area ? info.area + " · " : "") + (info.cat || ""); x.fillStyle = "#E6C97F"; brandFit(x, sub, "500", 30 * u, mw); x.fillText(sub, tx, ly + 78 * u);
+  var price = info.price + " FCFA / nuit"; x.fillStyle = "#FFFFFF"; brandFit(x, price, "700", 46 * u, mw); x.fillText(price, tx, ly + 128 * u);
+  var line = "WhatsApp " + BRAND_PHONE + "   |   " + BRAND_URL; x.fillStyle = "rgba(255,255,255,0.92)"; x.textAlign = "left";
+  brandFit(x, line, "500", 27 * u, W - 72 * u); x.fillText(line, 36 * u, H - 24 * u);
+  /* petit logo en haut à gauche de la photo */
+  if (logo) { x.save(); x.shadowColor = "rgba(0,0,0,0.45)"; x.shadowBlur = 14 * u; x.drawImage(logo, 28 * u, 28 * u, 96 * u, 96 * u); x.restore(); }
+  return c;
+}
+function brandBlob(photo, info, logo) {
+  var c = brandCanvas(photo, info, logo);
+  return new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error("blob")); }, "image/jpeg", 0.88); });
+}
+
+async function loadPhotoAdmin(name) { try { return await loadImage(BASE + encodeURI(name)); } catch (e) { return await loadImage(BASE + "Images/" + encodeURI(name)); } }
+async function brandedBlobFor(it, cat, photoImg) {
+  const logo = await loadImage(BASE + "logo-icone.png").catch(() => null);
+  return brandBlob(photoImg, { name: it.name, area: it.area || "", price: priceFr(it.price), cat }, logo);
+}
+async function sharePhotosAdmin(i) {
+  const it = data.items[i], sl = slugsOf(data.items)[i], cat = catOfItem(it, i), pics = (it.photos || []).slice(0, 8), files = [];
+  if (!pics.length) return toast("Pas de photo pour cette résidence.", "err");
+  for (let n = 0; n < pics.length; n++) {
+    toast("Préparation des photos " + (n + 1) + " / " + pics.length + "...");
+    try { const b = await brandedBlobFor(it, cat, await loadPhotoAdmin(pics[n])); files.push(new File([b], "homlink-" + sl + "-" + (n + 1) + ".jpg", { type: "image/jpeg" })); } catch (e) {}
+  }
+  if (!files.length) return toast("Impossible de préparer les photos.", "err");
+  const text = it.name + " : " + fmtPrice(it.price) + ". HOMLINK " + shareLink(sl);
+  if (navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files, title: it.name, text }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+  files.forEach((f, n) => setTimeout(() => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }, n * 400));
+  toast("Photos enregistrées sur l'appareil.");
+}
 const CAT_NAMES = ["Standard", "Confort", "Haut standing", "Luxe"];
 const CAT_DEF = {
   "Standard": "Logement simple, propre et fonctionnel.",
@@ -189,7 +251,8 @@ function viewList(flash) {
       <div class="price">${fmtPrice(it.price)}</div>
       <div class="actions">
         <button class="btn gold sm" data-edit="${i}">Modifier</button>
-        <button class="btn line sm" data-share="${i}">Partager</button>
+        <button class="btn line sm" data-share="${i}">Partager le lien</button>
+        <button class="btn line sm" data-sp="${i}">Photos avec fiche</button>
         ${i > 0 ? `<button class="btn line sm" data-first="${i}">Mettre en premier</button>` : ""}
         <button class="btn red sm" data-del="${i}">Supprimer</button>
       </div>
@@ -202,6 +265,7 @@ function viewList(flash) {
   $("#logout").onclick = () => { if (confirm("Se déconnecter de cet appareil ?")) { localStorage.removeItem(LS); cfg = null; viewLogin(); } };
   $("#mklinks").onclick = makeAllLinks;
   document.querySelectorAll("[data-share]").forEach((b) => (b.onclick = () => { const i = +b.dataset.share; shareIt(slugsOf(data.items)[i], data.items[i].name, data.items[i].price); }));
+  document.querySelectorAll("[data-sp]").forEach((b) => (b.onclick = async () => { b.disabled = true; try { await sharePhotosAdmin(+b.dataset.sp); } finally { b.disabled = false; } }));
   document.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => startEdit(+b.dataset.edit)));
   document.querySelectorAll("[data-first]").forEach((b) => (b.onclick = () => moveFirst(+b.dataset.first)));
   document.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => removeItem(+b.dataset.del)));
@@ -325,8 +389,13 @@ async function save() {
   try {
     const paths = await repoPaths();
     const slugsNow = slugsOf(data.items), si = edit.index == null ? data.items.length - 1 : edit.index;
-    files.push({ path: "partage/" + slugsNow[si] + ".html", text: sharePageHtml(clean, slugsNow[si], clean.cat, paths) });
-    if (edit.index != null) { const old = slugsOf(backup)[edit.index]; if (old !== slugsNow[si] && paths.has("partage/" + old + ".html")) files.push({ path: "partage/" + old + ".html", del: true }); }
+    let cover = false;
+    try {
+      const p0 = edit.photos[0];
+      if (p0) { const im = p0.kind === "new" ? await loadImage(p0.url) : await loadPhotoAdmin(p0.name); files.push({ path: "partage/" + slugsNow[si] + ".jpg", blob: await brandedBlobFor(clean, clean.cat, im) }); cover = true; }
+    } catch (e) { cover = false; }
+    files.push({ path: "partage/" + slugsNow[si] + ".html", text: sharePageHtml(clean, slugsNow[si], clean.cat, paths, cover) });
+    if (edit.index != null) { const old = slugsOf(backup)[edit.index]; if (old !== slugsNow[si]) ["html", "jpg"].forEach((x) => { if (paths.has("partage/" + old + "." + x)) files.push({ path: "partage/" + old + "." + x, del: true }); }); }
     await commit((edit.index == null ? "Ajout : " : "Modification : ") + it.name + " (admin)", files, (n, t) => { $("#pt").textContent = "Envoi " + n + " / " + t + "..."; $("#pb").style.width = Math.round((n / t) * 90) + "%"; });
     const wasNew = edit.index == null; edit = null;
     await loadData();
@@ -343,7 +412,7 @@ async function removeItem(i) {
   progress("Suppression...", 30);
   try {
     const paths = await repoPaths(), old = slugsOf(backup)[i], fl = [{ path: "logements.js", text: serialize() }];
-    if (paths.has("partage/" + old + ".html")) fl.push({ path: "partage/" + old + ".html", del: true });
+    ["html", "jpg"].forEach((x) => { if (paths.has("partage/" + old + "." + x)) fl.push({ path: "partage/" + old + "." + x, del: true }); });
     await commit("Suppression : " + it.name + " (admin)", fl, () => {}); await loadData(); viewList("Résidence supprimée. Le site sera mis à jour dans 1 à 2 minutes."); }
   catch (e) { data.items = backup; viewList(); toast(explain(e), "err"); }
 }
@@ -352,8 +421,15 @@ async function makeAllLinks() {
   progress("Préparation des liens...", 10);
   try {
     const paths = await repoPaths(), sl = slugsOf(data.items);
-    const fl = data.items.map((it, i) => ({ path: "partage/" + sl[i] + ".html", text: sharePageHtml(it, sl[i], catOfItem(it, i), paths) }));
-    await commit("Liens de partage des résidences (admin)", fl, (n, t) => { $("#pt").textContent = "Envoi " + n + " / " + t + "..."; $("#pb").style.width = Math.round((n / t) * 90) + "%"; });
+    const fl = [];
+    for (let i = 0; i < data.items.length; i++) {
+      const it = data.items[i], cat = catOfItem(it, i); let cover = false;
+      $("#pt").textContent = "Fiche " + (i + 1) + " / " + data.items.length + " : " + it.name;
+      try { if (it.photos && it.photos[0]) { fl.push({ path: "partage/" + sl[i] + ".jpg", blob: await brandedBlobFor(it, cat, await loadPhotoAdmin(it.photos[0])) }); cover = true; } } catch (e) {}
+      fl.push({ path: "partage/" + sl[i] + ".html", text: sharePageHtml(it, sl[i], cat, paths, cover) });
+      $("#pb").style.width = Math.round(((i + 1) / data.items.length) * 40) + "%";
+    }
+    await commit("Liens de partage des résidences (admin)", fl, (n, t) => { $("#pt").textContent = "Envoi " + n + " / " + t + "..."; $("#pb").style.width = 40 + Math.round((n / t) * 55) + "%"; });
     await loadData(); viewList("Liens de partage créés. Ils fonctionnent dans 1 à 2 minutes.");
   } catch (e) { viewList(); toast(explain(e), "err"); }
 }

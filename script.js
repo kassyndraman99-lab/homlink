@@ -58,6 +58,50 @@ const catOf = (l) => {
 };
 const shareUrl = (slug) => new URL("partage/" + slug + ".html", location.href).href;
 
+/* ===== Marque HOMLINK incrustée dans les images partagées (logo, fiche, lien : dans les pixels, impossibles à retirer) ===== */
+var BRAND_PHONE = "+225 07 05 35 27 93", BRAND_URL = "kassyndraman99-lab.github.io/homlink";
+function loadImage(src) { return new Promise(function (res, rej) { var i = new Image(); i.crossOrigin = "anonymous"; i.onload = function () { res(i); }; i.onerror = function () { rej(new Error("image")); }; i.src = src; }); }
+function brandFit(x, text, weight, size, maxW) {
+  var s = size; x.font = weight + " " + s + 'px Poppins, "Segoe UI", Arial, sans-serif';
+  while (x.measureText(text).width > maxW && s > 10) { s -= 1; x.font = weight + " " + s + 'px Poppins, "Segoe UI", Arial, sans-serif'; }
+}
+function brandCanvas(photo, info, logo) {
+  var pw = photo.naturalWidth || photo.width, ph = photo.naturalHeight || photo.height;
+  var k = Math.min(1, 1400 / Math.max(pw, ph)), W = Math.round(pw * k), H = Math.round(ph * k);
+  var c = document.createElement("canvas"); c.width = W; c.height = H;
+  var x = c.getContext("2d"), u = W / 1000;
+  x.drawImage(photo, 0, 0, W, H);
+  /* filigrane diagonal discret sur toute la photo */
+  x.save(); x.translate(W / 2, H / 2); x.rotate(-Math.PI / 6);
+  x.fillStyle = "rgba(255,255,255,0.12)"; x.font = "700 " + 64 * u + 'px Poppins, "Segoe UI", Arial, sans-serif'; x.textAlign = "center"; x.textBaseline = "middle";
+  var step = 180 * u, n = Math.ceil(Math.hypot(W, H) / step) + 1;
+  for (var r = -n; r <= n; r++) for (var q = -4; q <= 4; q++) x.fillText("HOMLINK", q * 440 * u + (Math.abs(r) % 2 ? 220 * u : 0), r * step);
+  x.restore();
+  /* bandeau du bas : fiche + contact */
+  var bh = Math.max(240 * u, Math.min(H * 0.34, 285 * u));
+  var g = x.createLinearGradient(0, H - bh - 80 * u, 0, H - bh + 30 * u);
+  g.addColorStop(0, "rgba(8,22,50,0)"); g.addColorStop(1, "rgba(8,22,50,0.94)");
+  x.fillStyle = g; x.fillRect(0, H - bh - 80 * u, W, 110 * u);
+  x.fillStyle = "rgba(8,22,50,0.94)"; x.fillRect(0, H - bh + 30 * u, W, bh - 30 * u);
+  x.fillStyle = "#C9A24B"; x.fillRect(0, H - bh + 30 * u, W, 4 * u);
+  var L = 128 * u, lx = 36 * u, ly = H - bh + 56 * u;
+  if (logo) x.drawImage(logo, lx, ly, L, L);
+  var tx = lx + L + 26 * u, mw = W - tx - 36 * u;
+  x.textAlign = "left"; x.textBaseline = "alphabetic";
+  x.fillStyle = "#FFFFFF"; brandFit(x, info.name, "700", 44 * u, mw); x.fillText(info.name, tx, ly + 38 * u);
+  var sub = (info.area ? info.area + " · " : "") + (info.cat || ""); x.fillStyle = "#E6C97F"; brandFit(x, sub, "500", 30 * u, mw); x.fillText(sub, tx, ly + 78 * u);
+  var price = info.price + " FCFA / nuit"; x.fillStyle = "#FFFFFF"; brandFit(x, price, "700", 46 * u, mw); x.fillText(price, tx, ly + 128 * u);
+  var line = "WhatsApp " + BRAND_PHONE + "   |   " + BRAND_URL; x.fillStyle = "rgba(255,255,255,0.92)"; x.textAlign = "left";
+  brandFit(x, line, "500", 27 * u, W - 72 * u); x.fillText(line, 36 * u, H - 24 * u);
+  /* petit logo en haut à gauche de la photo */
+  if (logo) { x.save(); x.shadowColor = "rgba(0,0,0,0.45)"; x.shadowBlur = 14 * u; x.drawImage(logo, 28 * u, 28 * u, 96 * u, 96 * u); x.restore(); }
+  return c;
+}
+function brandBlob(photo, info, logo) {
+  var c = brandCanvas(photo, info, logo);
+  return new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error("blob")); }, "image/jpeg", 0.88); });
+}
+
 /* Utilitaires */
 const waLink = (text) => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
 const formatPrice = (n) => n.toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ");
@@ -257,14 +301,73 @@ function flashMsg(msg) {
   t.textContent = msg; t.classList.add("show");
   clearTimeout(flashMsg._t); flashMsg._t = setTimeout(() => t.classList.remove("show"), 2600);
 }
-catalogue.addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-share]"); if (!b) return;
-  const i = +b.dataset.share, l = LISTINGS[i], url = shareUrl(SLUGS[i]);
+/* Fenêtre de partage : le lien, ou les photos avec logo + fiche + lien incrustés */
+let shareSheet = null, shareOpener = null;
+function closeShare() { if (shareSheet) { shareSheet.remove(); shareSheet = null; if (shareOpener) shareOpener.focus(); } }
+async function loadPhotoFor(src) {
+  try { return await loadImage(encodeURI(src)); } catch (e) { return await loadImage("Images/" + encodeURI(src)); }
+}
+function shareInfo(l) { const c = catOf(l); return { name: l.name, area: l.area || "", price: formatPrice(l.price), cat: c.name }; }
+async function sharePhotos(i, status) {
+  const l = LISTINGS[i], url = shareUrl(SLUGS[i]), text = `${l.name}${l.area ? " - " + l.area : ""} : ${formatPrice(l.price)} FCFA / nuit. HOMLINK ${url}`;
+  const pics = (l.photos && l.photos.length ? l.photos : (l.photo ? [l.photo] : [])).slice(0, 8);
+  if (!pics.length) { status.textContent = "Pas encore de photo pour cette résidence."; return; }
+  const logo = await loadImage(new URL("logo-icone.png", location.href).href).catch(() => null);
+  const files = [];
+  for (let n = 0; n < pics.length; n++) {
+    status.textContent = `Préparation des photos ${n + 1} / ${pics.length}...`;
+    try {
+      const img = await loadPhotoFor(pics[n]);
+      const blob = await brandBlob(img, shareInfo(l), logo);
+      files.push(new File([blob], `homlink-${SLUGS[i]}-${n + 1}.jpg`, { type: "image/jpeg" }));
+    } catch (err) { /* photo ignorée */ }
+  }
+  if (!files.length) { status.textContent = "Impossible de préparer les photos. Réessayez."; return; }
+  track("partage_photos", { residence: l.name, nb: files.length });
+  if (navigator.canShare && navigator.canShare({ files })) {
+    try { await navigator.share({ files, title: l.name, text }); status.textContent = ""; return; }
+    catch (err) { if (err && err.name === "AbortError") { status.textContent = ""; return; } }
+  }
+  files.forEach((f, n) => { setTimeout(() => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }, n * 400); });
+  status.textContent = "Photos enregistrées sur votre appareil. Envoyez-les depuis votre galerie.";
+}
+async function shareLinkOnly(i, status) {
+  const l = LISTINGS[i], url = shareUrl(SLUGS[i]);
   const text = `${l.name}${l.area ? " - " + l.area : ""} : ${formatPrice(l.price)} FCFA / nuit. HOMLINK`;
   track("partage_residence", { residence: l.name });
   if (navigator.share) { try { await navigator.share({ title: l.name, text, url }); return; } catch (err) { if (err && err.name === "AbortError") return; } }
-  try { await navigator.clipboard.writeText(url); flashMsg("Lien copié. Collez-le dans WhatsApp."); }
+  try { await navigator.clipboard.writeText(url); closeShare(); flashMsg("Lien copié. Collez-le dans WhatsApp."); }
   catch (err) { window.prompt("Copiez ce lien :", url); }
+}
+function openShare(i, opener) {
+  closeShare(); shareOpener = opener;
+  const l = LISTINGS[i];
+  shareSheet = document.createElement("div");
+  shareSheet.className = "share-sheet"; shareSheet.setAttribute("role", "dialog"); shareSheet.setAttribute("aria-modal", "true"); shareSheet.setAttribute("aria-label", "Partager " + l.name);
+  shareSheet.innerHTML = `<div class="share-box">
+    <h3>Partager cette résidence</h3>
+    <p class="share-name">${escapeHTML(l.name)}</p>
+    <button type="button" class="btn btn-gold" data-act="link">Partager le lien</button>
+    <button type="button" class="btn btn-share-photos" data-act="photos">Partager les photos avec la fiche HOMLINK</button>
+    <p class="share-note">Sur ces photos, le logo HOMLINK, la fiche (nom, quartier, prix) et le lien sont incrustés dans l'image : ils ne peuvent pas être retirés.</p>
+    <p class="share-status" role="status"></p>
+    <button type="button" class="share-close" data-act="close">Fermer</button>
+  </div>`;
+  document.body.appendChild(shareSheet);
+  const status = shareSheet.querySelector(".share-status");
+  shareSheet.addEventListener("click", (e) => {
+    if (e.target === shareSheet) return closeShare();
+    const b = e.target.closest("[data-act]"); if (!b) return;
+    if (b.dataset.act === "close") closeShare();
+    else if (b.dataset.act === "link") shareLinkOnly(i, status);
+    else if (b.dataset.act === "photos") { b.disabled = true; sharePhotos(i, status).finally(() => { b.disabled = false; }); }
+  });
+  shareSheet.querySelector("[data-act=link]").focus();
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && shareSheet) closeShare(); });
+catalogue.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-share]"); if (!b) return;
+  openShare(+b.dataset.share, b);
 });
 
 /* Lien direct vers une résidence (?r=...) */
