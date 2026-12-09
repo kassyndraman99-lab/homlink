@@ -298,3 +298,36 @@ body.modal-open { overflow: hidden; }
   #logements .filters-select { display: flex; justify-content: center; }
   #logements .filters-select select { min-width: 200px; }
 }
+
+/* ===== Logo officiel ===== */
+.logo-img { width: 44px; height: 44px; border-radius: 10px; display: block; }
+.footer-logo { width: 240px; max-width: 70%; height: auto; display: block; margin-bottom: 8px; }
+
+
+/* ===== Catégories de logement ===== */
+.cat-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 22px; }
+.cat-card { --c: #6b7a99; text-align: left; font: inherit; cursor: pointer; background: #fff; border: 2px solid #dfe5f1; border-left: 6px solid var(--c); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; color: var(--text); transition: box-shadow .2s, border-color .2s; }
+.cat-card:hover { box-shadow: var(--shadow); }
+.cat-card.is-active { border-color: var(--c); box-shadow: var(--shadow); background: #fbfcff; }
+.cat-card:focus-visible, .btn-share:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.cat-card-name { font-family: "Playfair Display", Georgia, serif; font-weight: 700; font-size: 1.05rem; color: var(--blue); }
+.cat-card-def { font-size: .78rem; line-height: 1.4; color: var(--muted); }
+.cat-card-n { font-size: .74rem; font-weight: 600; color: var(--c); }
+.cat-standard { --c: #5f6f8f; }
+.cat-confort { --c: #1b7a63; }
+.cat-hautstanding { --c: #a8821f; }
+.cat-luxe { --c: #0B2A5B; }
+.cat-all { grid-column: 1 / -1; justify-self: center; font: inherit; font-weight: 600; font-size: .85rem; background: none; border: 0; color: var(--blue); text-decoration: underline; cursor: pointer; padding: 6px; }
+.cat-tag { position: absolute; top: 12px; left: 12px; z-index: 2; color: #fff; font-size: .72rem; font-weight: 700; letter-spacing: .02em; padding: 4px 10px; border-radius: 999px; background: var(--c); }
+.cat-tag.cat-luxe { background: linear-gradient(90deg, #0B2A5B, #1d4a95); border: 1px solid var(--gold-light); color: var(--gold-light); }
+.listing-actions { display: flex; gap: 8px; margin-top: auto; }
+.listing-actions .btn-reserve { flex: 1; margin-top: 0; }
+.btn-share { margin-top: 0; background: #fff; color: var(--blue); border: 1.5px solid var(--blue); font-weight: 600; cursor: pointer; border-radius: 999px; padding: 11px 16px; font-size: .9rem; font-family: inherit; }
+.btn-share:hover { background: #eef2fb; }
+.listing.is-target { outline: 4px solid var(--gold); outline-offset: 4px; animation: pulseTarget 2s ease 2; }
+@keyframes pulseTarget { 50% { outline-color: transparent; } }
+#flashMsg { position: fixed; left: 50%; bottom: 90px; transform: translate(-50%, 20px); background: var(--blue); color: #fff; padding: 12px 20px; border-radius: 999px; font-size: .9rem; opacity: 0; pointer-events: none; transition: .25s; z-index: 200; box-shadow: var(--shadow); max-width: 90vw; text-align: center; }
+#flashMsg.show { opacity: 1; transform: translate(-50%, 0); }
+@media (min-width: 760px) { .cat-cards { grid-template-columns: repeat(4, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .listing.is-target { animation: none; } }
+.listing-actions .btn { margin-top: 0; }

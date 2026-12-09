@@ -33,6 +33,31 @@ document.addEventListener("click", (e) => {
 /* Les logements se modifient dans le fichier logements.js */
 const LISTINGS = (typeof LOGEMENTS !== "undefined" && LOGEMENTS) || [];
 
+/* ===== Catégories et liens de partage ===== */
+const CATS = [
+  { name: "Standard", cls: "standard", def: "Logement simple, propre et fonctionnel." },
+  { name: "Confort", cls: "confort", def: "Logement bien équipé, avec un bon niveau de confort." },
+  { name: "Haut standing", cls: "hautstanding", def: "Logement moderne, élégant, avec des équipements et des finitions de qualité supérieure." },
+  { name: "Luxe", cls: "luxe", def: "Prestations haut de gamme, équipements premium et services exclusifs." }
+];
+function slugify(s) { return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "logement"; }
+function slugsOf(items) {
+  const seen = {};
+  return items.map((it) => {
+    const base = slugify(it.name + (it.area ? " " + it.area : ""));
+    let s = base, n = 1;
+    while (seen[s]) { n++; s = base + "-" + n; }
+    seen[s] = 1; return s;
+  });
+}
+const SLUGS = slugsOf(LISTINGS);
+const CAT_DEFAUT = (typeof CATEGORIES_DEFAUT !== "undefined" && CATEGORIES_DEFAUT) || {};
+const catOf = (l) => {
+  const idx = LISTINGS.indexOf(l), v = l.cat || CAT_DEFAUT[SLUGS[idx]];
+  return CATS.find((c) => c.name === v) || CATS[1];
+};
+const shareUrl = (slug) => new URL("partage/" + slug + ".html", location.href).href;
+
 /* Utilitaires */
 const waLink = (text) => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
 const formatPrice = (n) => n.toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ");
@@ -55,12 +80,13 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") setMenu(fa
 const catalogue = document.getElementById("catalogue");
 
 const zoneOf = (l) => /^riviera/i.test(l.area || "") ? "Riviera" : /^angr/i.test(l.area || "") ? "Angré" : "Autres quartiers";
-const fState = { type: "all", zone: "all", budget: "all" };
+const fState = { type: "all", zone: "all", budget: "all", cat: "all" };
 function renderCatalogue() {
   const [bmin, bmax] = fState.budget === "all" ? [0, Infinity] : fState.budget.split("-").map(Number);
   const items = LISTINGS.filter((l) =>
     (fState.type === "all" || l.type === fState.type) &&
     (fState.zone === "all" || zoneOf(l) === fState.zone) &&
+    (fState.cat === "all" || catOf(l).name === fState.cat) &&
     l.price >= bmin && l.price < bmax);
   if (!items.length) {
     catalogue.innerHTML = `<p class="center small" style="grid-column:1/-1">Aucun logement ne correspond à ces filtres pour le moment. Changez de filtre ou écrivez-nous sur WhatsApp : nous cherchons pour vous.</p>`;
@@ -81,10 +107,11 @@ function renderCatalogue() {
     }
     const amenities = (l.amenities || []).map((a) => `<li>${escapeHTML(a)}</li>`).join("");
     return `
-      <article class="card listing reveal visible">
+      <article class="card listing reveal visible" id="r-${SLUGS[LISTINGS.indexOf(l)]}">
         <div class="thumb t-${l.type.toLowerCase()}">
           ${media}
           <span class="type-tag">${escapeHTML(l.type)}</span>
+          <span class="cat-tag cat-${catOf(l).cls}">${escapeHTML(catOf(l).name)}</span>
         </div>
         <div class="listing-body">
           <h3>${escapeHTML(l.name)}</h3>
@@ -92,7 +119,10 @@ function renderCatalogue() {
           <p class="price"><span>${formatPrice(l.price)}</span> FCFA / nuit</p>
           ${l.note ? `<p class="promo">${escapeHTML(l.note)}</p>` : ""}
           <ul class="amenities">${amenities}</ul>
-          <button type="button" class="btn btn-gold btn-reserve" data-idx="${LISTINGS.indexOf(l)}">Réserver sur WhatsApp</button>
+          <div class="listing-actions">
+            <button type="button" class="btn btn-gold btn-reserve" data-idx="${LISTINGS.indexOf(l)}">Réserver sur WhatsApp</button>
+            <button type="button" class="btn btn-share" data-share="${LISTINGS.indexOf(l)}" aria-label="Partager ${escapeHTML(l.name)}">Partager</button>
+          </div>
         </div>
       </article>`;
   }).join("");
@@ -196,7 +226,61 @@ const zoneSel = document.getElementById("filterZone"), budgetSel = document.getE
 [...new Set(LISTINGS.map(zoneOf))].forEach((z) => zoneSel.insertAdjacentHTML("beforeend", `<option value="${escapeHTML(z)}">${escapeHTML(z)}</option>`));
 zoneSel.addEventListener("change", () => { fState.zone = zoneSel.value; renderCatalogue(); });
 budgetSel.addEventListener("change", () => { fState.budget = budgetSel.value; renderCatalogue(); });
+
+/* Cartes des catégories (aussi des filtres) */
+const catBox = document.getElementById("catCards");
+function renderCatCards() {
+  if (!catBox) return;
+  catBox.innerHTML = CATS.map((c) => {
+    const n = LISTINGS.filter((l) => catOf(l).name === c.name).length;
+    const on = fState.cat === c.name;
+    return `<button type="button" class="cat-card cat-${c.cls}${on ? " is-active" : ""}" data-cat="${escapeHTML(c.name)}" aria-pressed="${on}">
+      <span class="cat-card-name">${escapeHTML(c.name)}</span>
+      <span class="cat-card-def">${escapeHTML(c.def)}</span>
+      <span class="cat-card-n">${n} logement${n > 1 ? "s" : ""}</span>
+    </button>`;
+  }).join("") + (fState.cat !== "all" ? `<button type="button" class="cat-all" data-cat="all">Voir toutes les catégories</button>` : "");
+}
+if (catBox) catBox.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-cat]"); if (!b) return;
+  fState.cat = (b.dataset.cat === fState.cat) ? "all" : b.dataset.cat;
+  renderCatCards(); renderCatalogue();
+  track("filtre_categorie", { categorie: fState.cat });
+});
+renderCatCards();
 renderCatalogue();
+
+/* Partager une résidence : lien précis (aperçu avec photo dans WhatsApp) */
+function flashMsg(msg) {
+  let t = document.getElementById("flashMsg");
+  if (!t) { t = document.createElement("div"); t.id = "flashMsg"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(flashMsg._t); flashMsg._t = setTimeout(() => t.classList.remove("show"), 2600);
+}
+catalogue.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-share]"); if (!b) return;
+  const i = +b.dataset.share, l = LISTINGS[i], url = shareUrl(SLUGS[i]);
+  const text = `${l.name}${l.area ? " - " + l.area : ""} : ${formatPrice(l.price)} FCFA / nuit. HOMLINK`;
+  track("partage_residence", { residence: l.name });
+  if (navigator.share) { try { await navigator.share({ title: l.name, text, url }); return; } catch (err) { if (err && err.name === "AbortError") return; } }
+  try { await navigator.clipboard.writeText(url); flashMsg("Lien copié. Collez-le dans WhatsApp."); }
+  catch (err) { window.prompt("Copiez ce lien :", url); }
+});
+
+/* Lien direct vers une résidence (?r=...) */
+(function () {
+  const r = new URLSearchParams(location.search).get("r");
+  if (!r) return;
+  const i = SLUGS.indexOf(r); if (i < 0) return;
+  fState.type = "all"; fState.zone = "all"; fState.budget = "all"; fState.cat = "all";
+  renderCatCards(); renderCatalogue();
+  setTimeout(() => {
+    const el = document.getElementById("r-" + r); if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("is-target");
+    track("ouverture_lien_residence", { residence: LISTINGS[i].name });
+  }, 350);
+})();
 
 /* ===== Fenêtre de réservation : questions avant WhatsApp ===== */
 const resaModal = document.getElementById("resaModal");
