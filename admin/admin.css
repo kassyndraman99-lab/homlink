@@ -42,3 +42,5 @@ ol.steps{margin:8px 0 8px 20px;font-size:.9rem;line-height:1.55;color:var(--ink)
 ol.steps code{background:#eef1f8;padding:1px 5px;border-radius:5px;font-size:.84rem}
 .empty{text-align:center;color:var(--mut);padding:30px 10px}
 .ok-box{background:#e8f6ed;color:var(--ok);border-radius:12px;padding:12px;font-size:.9rem;margin-bottom:12px}
+
+.cat-pill{display:inline-block;margin-top:5px;font-size:.72rem;font-weight:700;padding:3px 10px;border-radius:999px;color:#fff;background:#5f6f8f}.cat-pill.c-confort{background:#1b7a63}.cat-pill.c-haut-standing{background:#a8821f}.cat-pill.c-luxe{background:var(--blue);color:var(--gold2)}

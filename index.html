@@ -72,7 +72,20 @@
           <p class="demo-note">Disponibilités et tarifs confirmés par HOMLINK avant toute réservation.</p>
         </header>
 
-        <div id="catCards" class="cat-cards reveal" role="group" aria-label="Choisir une catégorie de logement"></div>
+        <div class="cat-bar reveal">
+          <div id="catPills" class="cat-pills" role="group" aria-label="Choisir une catégorie de logement"></div>
+          <p id="catDef" class="cat-def" role="status"></p>
+          <details class="cat-legend"><summary>Que signifient les catégories ?</summary><ul id="catLegend"></ul></details>
+        </div>
+
+        <section class="featured reveal" id="featured" aria-label="Résidences à la une" hidden>
+          <h3 class="feat-title">À la une</h3>
+          <div class="feat-wrap">
+            <button type="button" class="feat-btn prev" aria-label="Résidence précédente">‹</button>
+            <div id="featTrack" class="feat-track" tabindex="0" aria-live="off"></div>
+            <button type="button" class="feat-btn next" aria-label="Résidence suivante">›</button>
+          </div>
+        </section>
 
         <div class="filters reveal" role="group" aria-label="Filtrer par type de logement">
           <button class="filter is-active" data-filter="all" aria-pressed="true">Tous</button>

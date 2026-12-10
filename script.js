@@ -134,6 +134,7 @@ function renderCatalogue() {
     l.price >= bmin && l.price < bmax);
   if (!items.length) {
     catalogue.innerHTML = `<p class="center small" style="grid-column:1/-1">Aucun logement ne correspond à ces filtres pour le moment. Changez de filtre ou écrivez-nous sur WhatsApp : nous cherchons pour vous.</p>`;
+    renderFeatured([]);
     return;
   }
   catalogue.innerHTML = items.map((l) => {
@@ -171,6 +172,58 @@ function renderCatalogue() {
       </article>`;
   }).join("");
   initCarousels();
+  renderFeatured(items);
+}
+
+/* ===== Résidences à la une : une image par résidence, défilement automatique, prix bien visible ===== */
+const featBox = document.getElementById("featured"), featTrack = document.getElementById("featTrack");
+let featTimer = null, featPausedUntil = 0, featVisible = true;
+function featStep() { const c = featTrack.querySelector(".feat-card"); return c ? c.getBoundingClientRect().width + 14 : 280; }
+function renderFeatured(items) {
+  if (!featBox) return;
+  if (!items.length) { featBox.hidden = true; return; }
+  featBox.hidden = false;
+  featTrack.innerHTML = items.map((l, n) => {
+    const idx = LISTINGS.indexOf(l), pic = (l.photos && l.photos[0]) || l.photo || "", c = catOf(l);
+    return `<a class="feat-card" href="#r-${SLUGS[idx]}" data-slug="${SLUGS[idx]}" aria-label="${escapeHTML(l.name)}, ${formatPrice(l.price)} FCFA par nuit">
+      ${pic ? `<img src="${escapeHTML(encodeURI(pic))}" alt="${escapeHTML(l.name)}" ${n > 2 ? 'loading="lazy"' : ""}>` : '<span class="no-photo">Photo bientôt disponible</span>'}
+      <span class="cat-tag cat-${c.cls}">${escapeHTML(c.name)}</span>
+      <span class="feat-info"><strong>${escapeHTML(l.name)}</strong><em>${l.area ? escapeHTML(l.area) : "Abidjan"}</em></span>
+      <span class="feat-price"><b>${formatPrice(l.price)}</b><small>FCFA / nuit</small></span>
+    </a>`;
+  }).join("");
+  featTrack.scrollLeft = 0;
+}
+if (featTrack) {
+  featTrack.addEventListener("error", (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || img.dataset.tried) return;
+    img.dataset.tried = "1";
+    const raw = decodeURI(img.getAttribute("src"));
+    img.src = encodeURI(/^Images\//i.test(raw) ? raw.replace(/^Images\//i, "") : "Images/" + raw);
+  }, true);
+  featTrack.addEventListener("click", (e) => {
+    const a = e.target.closest(".feat-card"); if (!a) return;
+    e.preventDefault();
+    const el = document.getElementById("r-" + a.dataset.slug);
+    if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("is-target"); setTimeout(() => el.classList.remove("is-target"), 4500); }
+    track("clic_a_la_une", { residence: a.getAttribute("aria-label") });
+  });
+  const pauseFeat = () => { featPausedUntil = Date.now() + 8000; };
+  ["pointerdown", "touchstart", "wheel", "keydown", "focusin"].forEach((ev) => featTrack.addEventListener(ev, pauseFeat, { passive: true }));
+  featTrack.addEventListener("mouseenter", () => { featPausedUntil = Date.now() + 1e9; });
+  featTrack.addEventListener("mouseleave", () => { featPausedUntil = Date.now() + 2000; });
+  featBox.querySelector(".prev").addEventListener("click", () => { pauseFeat(); featTrack.scrollBy({ left: -featStep(), behavior: "smooth" }); });
+  featBox.querySelector(".next").addEventListener("click", () => { pauseFeat(); featTrack.scrollBy({ left: featStep(), behavior: "smooth" }); });
+  if ("IntersectionObserver" in window) new IntersectionObserver((en) => { featVisible = en[0].isIntersecting; }, { threshold: 0.25 }).observe(featBox);
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    featTimer = setInterval(() => {
+      if (document.hidden || !featVisible || Date.now() < featPausedUntil || featBox.hidden) return;
+      const max = featTrack.scrollWidth - featTrack.clientWidth;
+      if (featTrack.scrollLeft >= max - 4) featTrack.scrollTo({ left: 0, behavior: "smooth" });
+      else featTrack.scrollBy({ left: featStep(), behavior: "smooth" });
+    }, 3200);
+  }
 }
 
 /* ===== Carrousel photos : défilement intelligent =====
@@ -271,19 +324,18 @@ const zoneSel = document.getElementById("filterZone"), budgetSel = document.getE
 zoneSel.addEventListener("change", () => { fState.zone = zoneSel.value; renderCatalogue(); });
 budgetSel.addEventListener("change", () => { fState.budget = budgetSel.value; renderCatalogue(); });
 
-/* Cartes des catégories (aussi des filtres) */
-const catBox = document.getElementById("catCards");
+/* Barre des catégories (aussi des filtres) */
+const catBox = document.getElementById("catPills");
 function renderCatCards() {
   if (!catBox) return;
-  catBox.innerHTML = CATS.map((c) => {
-    const n = LISTINGS.filter((l) => catOf(l).name === c.name).length;
-    const on = fState.cat === c.name;
-    return `<button type="button" class="cat-card cat-${c.cls}${on ? " is-active" : ""}" data-cat="${escapeHTML(c.name)}" aria-pressed="${on}">
-      <span class="cat-card-name">${escapeHTML(c.name)}</span>
-      <span class="cat-card-def">${escapeHTML(c.def)}</span>
-      <span class="cat-card-n">${n} logement${n > 1 ? "s" : ""}</span>
-    </button>`;
-  }).join("") + (fState.cat !== "all" ? `<button type="button" class="cat-all" data-cat="all">Voir toutes les catégories</button>` : "");
+  const pill = (name, cls, label, n, on) => `<button type="button" class="cat-pill-btn cat-${cls}${on ? " is-active" : ""}" data-cat="${escapeHTML(name)}" aria-pressed="${on}"><i aria-hidden="true"></i>${escapeHTML(label)}<span>${n}</span></button>`;
+  catBox.innerHTML = pill("all", "toutes", "Toutes", LISTINGS.length, fState.cat === "all") +
+    CATS.map((c) => pill(c.name, c.cls, c.name, LISTINGS.filter((l) => catOf(l).name === c.name).length, fState.cat === c.name)).join("");
+  const cur = CATS.find((c) => c.name === fState.cat);
+  const def = document.getElementById("catDef");
+  if (def) def.innerHTML = cur ? `<strong>${escapeHTML(cur.name)}</strong> : ${escapeHTML(cur.def)}` : "Touchez une catégorie pour voir seulement ces résidences.";
+  const lg = document.getElementById("catLegend");
+  if (lg && !lg.children.length) lg.innerHTML = CATS.map((c) => `<li><b class="cat-${c.cls}">${escapeHTML(c.name)}</b> ${escapeHTML(c.def)}</li>`).join("");
 }
 if (catBox) catBox.addEventListener("click", (e) => {
   const b = e.target.closest("[data-cat]"); if (!b) return;
